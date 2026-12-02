@@ -1,0 +1,55 @@
+# 通用服务 values 模板（已脱敏）。
+#
+# 一个服务 = 一个 processes 列表。多数服务只有一项；「web + api」这种双进程写两项。
+#
+# ```yaml
+# name: my-service
+# namespace: my-namespace
+# processes:
+#   - name: my-service
+#     image: registry.example.com/your-org/my-service:1.2.3
+#     port: 8000
+#     replicas: 1
+#     resources:
+#       requests: {cpu: 20m, memory: 128Mi}
+#       limits:   {cpu: "1", memory: 1Gi}
+#     envFrom:
+#       - secretRef: {name: my-service-env}
+# ```
+#
+# ## 为什么 resources 没有默认值
+#
+# 一个「统一默认」会在迁移时悄悄改掉某个服务的实际配额。chart 在缺失时 fail，
+# 逼 values 显式给出 —— 迁移的判据是「渲染结果逐字段等价」。
+name: ""
+namespace: ""
+
+# 镜像拉取凭据（私有 registry 需要）。不填则不渲染 imagePullSecrets。
+imagePullSecrets: []
+
+processes: []
+
+# Namespace 对象本身。多数服务的 namespace 已由 Application 的 CreateNamespace=true 建好，
+# 届时保持 false；清单里显式带 Namespace 的才开。
+namespaceObject:
+  enabled: false
+
+# 可选资源，默认关闭。形态开关只有这四个 —— 出现第四种就说明该独立 chart 了。
+pvc:
+  enabled: false
+  # name: ""
+  # size: 10Gi
+  # storageClassName: standard
+  # mountPath: /data
+
+ingress:
+  enabled: false
+  # className: nginx
+  # host: app.example.com
+  # path: /
+  # servicePort: 80
+
+configMap:
+  enabled: false
+  # name: ""
+  # data: {}

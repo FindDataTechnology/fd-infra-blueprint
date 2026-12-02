@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fd-service
+description: 通用服务模板 —— Deployment + Service（可选 PVC/Ingress/ConfigMap）。一个服务可以有多个进程。
+type: application
+version: 0.1.0
+appVersion: "1.0"

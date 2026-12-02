@@ -1,0 +1,110 @@
+{{- range $i, $proc := .Values.processes }}
+{{- $root := $ }}
+{{- $p := $proc }}
+{{- if $i }}
+---
+{{- end }}
+{{- include "fd-service.requireResources" $p }}
+{{- /* selector 缺省用名字——但迁移时必须显式写出原清单里的那个，否则会重建对象 */}}
+{{- if not $p.selector }}{{ $_ := set $p "selector" (dict "app" (include "fd-service.name" $root)) }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $p.objectName | default (include "fd-service.procName" (dict "root" $root "proc" $p)) }}
+  namespace: {{ $root.Values.namespace }}
+  labels:
+    {{- include "fd-service.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $p.name }}
+spec:
+  replicas: {{ $p.replicas | default 1 }}
+  {{- with $p.strategy }}
+  strategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- toYaml (required (printf "process %q 缺 selector：迁移必须逐字段等价，selector 一旦变化会重建 Deployment" $p.name) $p.selector) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- toYaml $p.selector | nindent 8 }}
+      {{- with $p.annotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with $root.Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $p.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $p.securityContext }}
+      securityContext: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $p.volumes }}
+      volumes: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $p.initContainers }}
+      initContainers: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $p.containerName | default $p.name }}
+          image: {{ required (printf "process %q 缺 image" $p.name) $p.image }}
+          {{- with $p.imagePullPolicy }}
+          imagePullPolicy: {{ . }}
+          {{- end }}
+          {{- with $p.command }}
+          command: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $p.args }}
+          args: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - {{- with $p.portName }}
+              name: {{ . }}
+              {{- end }}
+              containerPort: {{ required (printf "process %q 缺 port" $p.name) $p.port }}
+          {{- with $p.env }}
+          env: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $p.envFrom }}
+          envFrom: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources: {{- toYaml $p.resources | nindent 12 }}
+          {{- with $p.volumeMounts }}
+          volumeMounts: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $p.startupProbe }}
+          startupProbe: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $p.livenessProbe }}
+          livenessProbe: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $p.readinessProbe }}
+          readinessProbe: {{- toYaml . | nindent 12 }}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $p.objectName | default (include "fd-service.procName" (dict "root" $root "proc" $p)) }}
+  namespace: {{ $root.Values.namespace }}
+  labels:
+    {{- include "fd-service.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $p.name }}
+spec:
+  type: {{ $p.serviceType | default "ClusterIP" }}
+  selector:
+    {{- toYaml (required (printf "process %q 缺 selector" $p.name) $p.selector) | nindent 4 }}
+  ports:
+    - name: {{ $p.portName | default "http" }}
+      port: {{ $p.servicePort | default $p.port }}
+      # targetPort 可以是数字（容器端口）或端口名（引用容器 ports 里的 name）。
+      # 两者在现有清单里都存在，必须原样保留 —— 写错会指向不存在的端口。
+      targetPort: {{ $p.serviceTargetPort | default $p.port }}
+      {{- with $p.serviceProtocol }}
+      protocol: {{ . }}
+      {{- end }}
+      {{- with $p.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+{{- end }}

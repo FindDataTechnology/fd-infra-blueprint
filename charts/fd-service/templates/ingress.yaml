@@ -1,0 +1,36 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Values.ingress.name | default .Values.name }}
+  namespace: {{ .Values.namespace }}
+  labels: {{- include "fd-service.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ required "ingress.enabled=true 时必须给 ingress.host" .Values.ingress.host }}
+      http:
+        paths:
+          - path: {{ .Values.ingress.path | default "/" }}
+            pathType: {{ .Values.ingress.pathType | default "Prefix" }}
+            backend:
+              service:
+                name: {{ .Values.ingress.serviceName | default .Values.name }}
+                port:
+                  {{- if .Values.ingress.servicePort }}
+                  number: {{ .Values.ingress.servicePort }}
+                  {{- else if .Values.ingress.servicePortName }}
+                  # 有的 Ingress 按端口名指后端（例如 backend 按 port.name: http 指定）
+                  name: {{ .Values.ingress.servicePortName }}
+                  {{- else }}
+                  {{- fail "ingress.enabled=true 时必须给 ingress.servicePort（数字）或 ingress.servicePortName（端口名）" }}
+                  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls: {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

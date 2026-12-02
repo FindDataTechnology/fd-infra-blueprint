@@ -1,0 +1,50 @@
+# 示例：一个 web + api 双进程服务，带 PVC 与 Ingress。
+# 这是可渲染的完整 values —— 替换成你自己的镜像与域名即可。
+name: my-app
+namespace: my-namespace
+
+processes:
+  - name: my-app
+    image: registry.example.com/your-org/my-app:1.2.3
+    imagePullPolicy: IfNotPresent
+    port: 3000
+    portName: http
+    servicePort: 80
+    replicas: 2
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: "1", memory: 512Mi }
+    envFrom:
+      - secretRef: { name: my-app-env }
+    readinessProbe:
+      httpGet: { path: /healthz, port: 3000 }
+      periodSeconds: 10
+    volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: my-app-data
+    volumeMounts:
+      - { name: data, mountPath: /data }
+
+  - name: api
+    image: registry.example.com/your-org/my-app-api:1.2.3
+    port: 8000
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 256Mi }
+      limits: { cpu: "1", memory: 1Gi }
+    envFrom:
+      - secretRef: { name: my-app-api-env }
+
+pvc:
+  enabled: true
+  size: 10Gi
+  storageClassName: standard
+  mountPath: /data
+
+ingress:
+  enabled: true
+  className: nginx
+  host: app.example.com
+  path: /
+  servicePort: 80

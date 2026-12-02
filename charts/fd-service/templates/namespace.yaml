@@ -1,0 +1,7 @@
+{{- if .Values.namespaceObject.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.namespace }}
+  labels: {{- include "fd-service.labels" . | nindent 4 }}
+{{- end }}

@@ -1,0 +1,39 @@
+# 示例 ArgoCD Application —— 把一个 GitOps 仓的某目录同步到集群。
+# 用法：改 repoURL / path / namespace 为你自己的值。
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: my-app
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://gitee.com/example-org/my-gitops-repo.git
+    targetRevision: main
+    path: all-services/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: my-namespace
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+  # 两条实战中必须的忽略规则（缺了会让「轮换」被自愈回退、让「重启」永久 OutOfSync）：
+  ignoreDifferences:
+    # 1) 带凭据的 Secret：轮换后 Argo 不该把旧值写回去。
+    #    只对你确实在 git 里声明了值的那一条 Secret 使用；按名字引用 Secret 的服务不需要。
+    - group: ""
+      kind: Secret
+      name: example-credentials
+      namespace: my-namespace
+      jsonPointers:
+        - /stringData/DATABASE_URL
+        - /data/DATABASE_URL
+    # 2) `kubectl rollout restart` 会写 restartedAt 注解，它永远不在 git 里。
+    - group: apps
+      kind: Deployment
+      namespace: my-namespace
+      jsonPointers:
+        - /spec/template/metadata/annotations/kubectl.kubernetes.io~1restartedAt
